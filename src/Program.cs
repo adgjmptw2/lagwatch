@@ -9,8 +9,8 @@ using static LagWatch.Lang;
 
 [assembly: AssemblyTitle("LagWatch")]
 [assembly: AssemblyProduct("LagWatch")]
-[assembly: AssemblyVersion("1.7.0.0")]
-[assembly: AssemblyFileVersion("1.7.0.0")]
+[assembly: AssemblyVersion("1.7.1.0")]
+[assembly: AssemblyFileVersion("1.7.1.0")]
 
 namespace LagWatch
 {
@@ -19,6 +19,7 @@ namespace LagWatch
         public static bool Again; // 끝난 뒤 다시 켜기
         public static string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LagWatch");
         public static string Id = ""; // 시험할 때만: 켜져 있는 것과 부딪히지 않게
+        public static string IdArg { get { return Id == "" ? "" : " --id " + Id.Substring(1); } }
 
         [STAThread]
         static int Main(string[] args)
@@ -39,7 +40,7 @@ namespace LagWatch
                 return 0;
             }
             string task = Arg(args, "--task");
-            if (task != null) return Startup.Task(task == "on") ? 0 : 1;
+            if (task != null) return (task == "on" ? Startup.Task(true) : task == "off" ? Startup.Task(false) : task == "fix" && Startup.Unlimit()) ? 0 : 1;
             string bench = Arg(args, "--bench");
             if (bench != null) return Bench(args, int.Parse(bench));
 
@@ -54,9 +55,10 @@ namespace LagWatch
                 }
                 Native.SetProcessDPIAware();
                 Directory.CreateDirectory(Dir); Sys.ErrorFile = Path.Combine(Dir, "error.txt");
+                Startup.Repair();
                 new Tray(!Has(args, "--tray"), Arg(args, "--test"), Arg(args, "--stats"), int.Parse(Arg(args, "--breath") ?? "600")).Run();
             }
-            if (Again) try { Sys.Open(Sys.Exe, "--tray" + (id != null ? " --id " + id : "")); } catch (Exception ex) { Sys.Note(ex); } // 언어를 바꾸면 다시 켠다
+            if (Again) try { Sys.Open(Sys.Exe, "--tray" + IdArg); } catch (Exception ex) { Sys.Note(ex); } // 언어를 바꾸면 다시 켠다
             return 0;
         }
 
@@ -179,9 +181,11 @@ namespace LagWatch
     /// <summary>로그인할 때 켜기. UAC가 켜져 있으면 관리자 권한으로 켜지는 작업을 한 번만 등록한다.</summary>
     internal static class Startup
     {
-        const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run", Name = "LagWatch";
+        const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+        static string Name { get { return "LagWatch" + Program.Id; } }
+        static string TaskFile { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), @"Tasks\" + Name); } }
         static bool Reg { get { using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(RunKey)) return k != null && k.GetValue(Name) != null; } }
-        static bool HasTask { get { return File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), @"Tasks\" + Name)); } }
+        static bool HasTask { get { return File.Exists(TaskFile); } }
         public static bool On { get { try { return Reg || HasTask; } catch (Exception) { return false; } } }
 
         public static void Set(bool on)
@@ -191,7 +195,7 @@ namespace LagWatch
                 if (on)
                 {
                     if (Fixer.UacOn && Elevate("--task on")) return;
-                    using (var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(RunKey)) k.SetValue(Name, "\"" + Sys.Exe + "\" --tray");
+                    using (var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(RunKey)) k.SetValue(Name, "\"" + Sys.Exe + "\" --tray" + Program.IdArg);
                 }
                 else
                 {
@@ -203,13 +207,45 @@ namespace LagWatch
         }
         static bool Elevate(string args)
         {
-            try { return Sys.Open(Sys.Exe, args, null, "runas", 20000) == 0; }
+            try { return Sys.Open(Sys.Exe, args + Program.IdArg, null, "runas", 20000) == 0; }
             catch (Exception) { return false; } // 허용하지 않음
         }
         public static bool Task(bool on)
         {
-            string a = on ? "/create /f /tn " + Name + " /sc onlogon /rl highest /tr \"\\\"" + Sys.Exe + "\\\" --tray\"" : "/delete /f /tn " + Name;
-            return Sys.Open("schtasks.exe", a, null, null, 15000, true) == 0;
+            string a = on ? "/create /f /tn " + Name + " /sc onlogon /rl highest /tr \"\\\"" + Sys.Exe + "\\\" --tray" + Program.IdArg + "\"" : "/delete /f /tn " + Name;
+            if (Sys.Open("schtasks.exe", a, null, null, 15000, true) != 0) return false;
+            if (on) Unlimit(); // 안 되어도 등록은 된 것. 다음에 켤 때 Repair 가 다시 한다
+            return true;
+        }
+        /// <summary>schtasks 로 만든 작업은 72시간이 지나거나 배터리로 바뀌면 윈도우가 끈다. 그 제한만 푼다.</summary>
+        public static bool Unlimit()
+        {
+            try
+            {
+                object service = Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service", true));
+                Com(service, "Connect", BindingFlags.InvokeMethod, null, null, null, null);
+                object folder = Com(service, "GetFolder", BindingFlags.InvokeMethod, "\\"), def = Com(Com(folder, "GetTask", BindingFlags.InvokeMethod, Name), "Definition", BindingFlags.GetProperty);
+                object set = Com(def, "Settings", BindingFlags.GetProperty), logon = Com(Com(def, "Principal", BindingFlags.GetProperty), "LogonType", BindingFlags.GetProperty);
+                Com(set, "ExecutionTimeLimit", BindingFlags.SetProperty, "PT0S");
+                Com(set, "DisallowStartIfOnBatteries", BindingFlags.SetProperty, false);
+                Com(set, "StopIfGoingOnBatteries", BindingFlags.SetProperty, false);
+                Com(folder, "RegisterTaskDefinition", BindingFlags.InvokeMethod, Name, def, 4, null, null, logon, null); // 4 = 있는 작업만 고침
+                return true;
+            }
+            catch (Exception ex) { Sys.Note(ex); return false; }
+        }
+        static object Com(object o, string name, BindingFlags how, params object[] args) { return o.GetType().InvokeMember(name, how, null, o, args); }
+        /// <summary>1.7 까지 등록된 작업을 고친다. 작업 스케줄러 dll 이 본체에 남지 않게 따로 켠 자신에게 시킨다.</summary>
+        public static void Repair()
+        {
+            try
+            {
+                if (!Cleaner.Elevated || !HasTask) return;
+                string x = File.ReadAllText(TaskFile);
+                if (x.Contains("<ExecutionTimeLimit>PT0S<") && x.Contains("<DisallowStartIfOnBatteries>false<") && x.Contains("<StopIfGoingOnBatteries>false<")) return;
+                Sys.Open(Sys.Exe, "--task fix" + Program.IdArg, null, null, 0, true);
+            }
+            catch (Exception ex) { Sys.Note(ex); }
         }
     }
 
