@@ -53,7 +53,7 @@ namespace LagWatch
             // 실제 추적을 짧게(관리자일 때만)
             if (Cleaner.Elevated)
             {
-                Ok(k.Start(0) && k.Running, "커널 추적 시작 " + k.Error); Thread.Sleep(1200); r = k.Take(); double tot = 0; foreach (var v in r.Core.Values) foreach (double x in v) tot += x;
+                Ok(k.Start(0) && k.Running, "커널 추적 시작 " + k.Error); Thread.Sleep(1200); k.Take(); Thread.Sleep(3000); r = k.Take(); double tot = 0; /* 기록은 1초마다 몰아서 온다. 앱처럼 켠 직후 것은 버린다 */ foreach (var v in r.Core.Values) foreach (double x in v) tot += x;
                 Ok(tot > r.Ms * Environment.ProcessorCount * .7, "코어 시간 합 " + (tot / r.Ms).ToString("0.0")); Ok(r.Drivers.Count > 2, "드라이버 수 " + r.Drivers.Count); k.Close(); Ok(!k.Running, "추적 닫힘");
                 for (int i = 0; i < 6; i++) { Ok(k.Start(0), "다시 켜기 " + i); k.Close(); }
             }
