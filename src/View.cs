@@ -9,11 +9,11 @@ namespace LagWatch
     {
         public string Key, Label;
         public readonly List<App> Apps = new List<App>();
-        public double Cores;
+        public double Cores, Disk;
         public long Ws, Commit;
         public int Count;
-        public bool IsGame;
-        public void Add(App a) { Apps.Add(a); Cores += a.Cores; Ws += a.Ws; Commit += a.Commit; Count += a.Count; if (a.IsGame) IsGame = true; }
+        public bool IsGame, Hung;
+        public void Add(App a) { Apps.Add(a); Cores += a.Cores; Ws += a.Ws; Commit += a.Commit; Disk += a.Disk; Hung |= a.Hung; Count += a.Count; if (a.IsGame) IsGame = true; }
         public App Main { get { App t = null; foreach (var a in Apps) if (!a.Pseudo && (t == null || a.Commit > t.Commit)) t = a; return t ?? (Apps.Count > 0 ? Apps[0] : null); } }
     }
 
@@ -28,13 +28,14 @@ namespace LagWatch
     /// <summary>화면 한 장을 그릴 값. 잠금 안에서 한 번에 베낀다.</summary>
     internal sealed class Snap
     {
-        public const int Cpu = 0, Ram = 1, Vm = 2;
+        public const int Cpu = 0, Ram = 1, Vm = 2, Disk = 3, Gpu = 4;
         public readonly List<Grp> Groups = new List<Grp>();
         public readonly Dictionary<string, Grp> ByKey = new Dictionary<string, Grp>();
         public Grp Game;
         public double CpuPct, RamGb, RamLeft, VmGb, VmLeft, VmPeak, Ghz, GameSec, Wait, Main;
         public double[] Core, Drv;
-        public int Phys, Lps, Programs, Epoch;
+        public int Phys, Lps, Programs, Epoch, Processes, Threads, Handles;
+        public bool HasGpu, HasDisk; public float GpuPct, DiskPct; public double VramGb, VramAll, ReadMb, WriteMb; public string DiskName;
         double scale = 1;
 
         public static Snap Take(Monitor m)
@@ -61,6 +62,8 @@ namespace LagWatch
                 if (g.Apps.Count == 1) { string k, l; Names.Group(g.Apps[0], out k, out l); g.Label = l; }
                 if (g.IsGame && (Game == null || g.Commit > Game.Commit)) Game = g;
             }
+            foreach (var q in m.Procs.Values) if (!q.Pseudo) { Processes++; Threads += q.ThreadCount; Handles += q.Handles; }
+            var hw = m.Hw; HasGpu = hw.HasGpu; HasDisk = hw.HasDisk; GpuPct = hw.Gpu; DiskPct = hw.Disk; DiskName = hw.DiskName; VramGb = hw.VramUsed / 1073741824.0; VramAll = hw.VramTotal / 1073741824.0; ReadMb = hw.ReadBps / 1048576; WriteMb = hw.WriteBps / 1048576;
             double sum = 0; foreach (var g in Groups) sum += g.Cores;
             CpuPct = m.TotalCpu * 100;
             scale = sum > 0.05 ? Math.Max(0.5, Math.Min(1.2, m.TotalCpu * Lps / sum)) : 1;
@@ -74,10 +77,11 @@ namespace LagWatch
             for (int i = 0; i < Phys; i++) if (n[i] > 0) { Core[i] /= n[i]; Drv[i] /= n[i]; }
         }
 
-        public double Cap(int m) { return m == Cpu ? 100 : m == Ram ? RamGb : VmGb; }
-        public double Used(int m) { return m == Cpu ? CpuPct : m == Ram ? RamGb - RamLeft : VmGb - VmLeft; }
+        public double Cap(int m) { return m == Cpu || m == Disk || m == Gpu ? 100 : m == Ram ? RamGb : VmGb; }
+        public double Used(int m) { return m == Cpu ? CpuPct : m == Disk ? DiskPct : m == Gpu ? GpuPct : m == Ram ? RamGb - RamLeft : VmGb - VmLeft; }
         public double Left(int m) { return Math.Max(0, Cap(m) - Used(m)); }
-        public double Val(Grp g, int m) { return m == Cpu ? g.Cores / Lps * 100 * scale : m == Ram ? g.Ws / 1073741824.0 : g.Commit / 1073741824.0; }
+        /// <summary>CPU는 %, 디스크는 초당 MB, 나머지는 GB</summary>
+        public double Val(Grp g, int m) { return m == Disk ? g.Disk / 1048576 : m == Cpu ? g.Cores / Lps * 100 * scale : m == Ram ? g.Ws / 1073741824.0 : g.Commit / 1073741824.0; }
 
         /// <summary>아래에서 위로: 게임 → 기타 → 윈도우 → 작은 것 → 큰 것 → 문제. 합은 쓴 양과 같다.</summary>
         public List<Part> Parts(int m, int named, string culprit)

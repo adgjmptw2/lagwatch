@@ -11,7 +11,7 @@ namespace LagWatch
 {
     internal static partial class Tests
     {
-        static void GameTests() { BlameTest(); BlameWakeTest(); LangTest(); BlameReal(); BlameWakeReal(); JudgeTest(); HitsTest(); AvgTest(); RecoverTest(); ReadOnlyTest(); PrioTest(); ClientTest(); BootTest(); RoundTest(); TailTest(); BgTest(); LiteTests(); GameUi(); }
+        static void GameTests() { BlameTest(); BlameWakeTest(); LangTest(); BlameReal(); BlameWakeReal(); JudgeTest(); HitsTest(); AvgTest(); ReadOnlyTest(); ClientTest(); BootTest(); RoundTest(); TailTest(); LiteTests(); GameUi(); }
 
         // ---- 끊긴 까닭 ----
 

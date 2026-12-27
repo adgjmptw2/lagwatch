@@ -346,6 +346,14 @@ namespace LagWatch
                 if (r.Count > 7) break;
             }
 
+            // 응답 없는 창(창을 볼 때만 잰다)
+            foreach (var g in snap.Groups)
+            {
+                if (!g.Hung || g.IsGame || taken.Contains(g.Key) || !Fixer.CanEnd(g)) continue;
+                var c = new Cause { Key = g.Key, Level = 1, Title = Tx("{0} 응답 없음", "{0} is not responding", g.Label), Short = Tx("{0} 응답 없음", "{0} not responding", g.Label), Why = "CPU " + snap.Val(g, Snap.Cpu).ToString("0") + "%, " + Txt.Title(Snap.Ram) + " " + Fmt.Mem(g.Ws / 1048576.0) }; c.ShortWhy = c.Why;
+                c.Acts.Add(new Act(Tx("종료", "Close"), "end:" + g.Key, true)); r.Add(c); taken.Add(g.Key);
+            }
+
             // 6. 청소
             long temp = Temp.Scanned ? Temp.Total(true) : 0;
             if (temp >= 500L << 20) { var c = new Cause { Key = "*temp", Level = 1, Title = Tx("임시 파일 ", "Temp files ") + Fmt.Mem(temp / 1048576.0), Short = Tx("임시 파일 ", "Temp files ") + Fmt.Mem(temp / 1048576.0), Why = Tx("삭제 가능", "can be deleted"), ShortWhy = Tx("삭제 가능", "can be deleted") }; c.Acts.Add(new Act(Tx("청소 열기", "Open Clean"), "page:clean", true)); r.Add(c); }
@@ -366,7 +374,7 @@ namespace LagWatch
                 {
                     if ((DateTime.Now - f.At).TotalMinutes > 10) continue;
                     var c = new Cause { Key = f.Key, Level = -1, Fail = f.Fail, Title = f.Text, Short = f.Text, Why = f.Effect ?? "", ShortWhy = f.Effect ?? "" };
-                    if (f.Undo && Fix.Find(f.Key) != null) c.Acts.Add(new Act(Tx("되돌리기", "Undo"), "undo:" + f.Key, true));
+                    var fr = f.Undo ? Fix.Find(f.Key) : null; if (fr != null && fr.Once == f.Once) c.Acts.Add(new Act(Tx("되돌리기", "Undo"), "undo:" + f.Key, true));
                     // 실패한 것은 원인을 지우지 않는다. 다시 누를 수 있어야 한다.
                     r.RemoveAll(x => x.Key == f.Key && (!f.Fail || x.Level == -1));
                     r.Add(c);
@@ -427,15 +435,15 @@ namespace LagWatch
                 case "always":
                     {
                         if (!Fixer.CanTune(g)) return No(Tx("제한할 수 없는 프로그램", "This app can't be limited"));
-                        var r = Fix.Find(key) ?? new Rule();
-                        Fix.Set(new Rule { Key = key, Label = g.Label, Cores = 2, Prio = Math.Max(r.Prio, 1), Once = op == "once", Always = false });
+                        var old = Fix.Find(key); var r = old ?? new Rule();
+                        Fix.Set(new Rule { Key = key, Label = g.Label, Cores = 2, Prio = Math.Max(r.Prio, 1), Eco = r.Eco, Once = op == "once", Always = false });
                         bool game; lock (M.Sync) game = M.Game != null;
                         int n = Fix.AppliedCount(key);
-                        if (game && n == 0) { Fix.Remove(key); return No(Tx("권한이 없어 적용 안 됨", "Not applied (no permission)")); }
+                        if (game && n == 0) { Fix.Remove(key); if (op == "always" && old != null) Fix.Set(old); return No(Tx("권한이 없어 적용 안 됨", "Not applied (no permission)")); }
                         if (game)
                         {
                             var f = Fix.Note(key, g.Label, g.Label + Tx(" 코어 2개, 우선순위 낮음", ": 2 cores, low priority"), op == "once" ? Tx("게임 끝나면 해제", "Removed after the game") : Tx("게임할 때마다 적용", "Applied every game"), true);
-                            f.HitchBefore = Hitch1m > 0 ? Hitch1m : -1;
+                            f.HitchBefore = Hitch1m > 0 ? Hitch1m : -1; f.Once = op == "once"; // 게임이 끝나 원래 규칙으로 돌아왔으면 되돌릴 것이 없다
                         }
                         break;
                     }
@@ -518,7 +526,7 @@ namespace LagWatch
 
         public void Dispose()
         {
-            Cast.Dispose(); Rounds.Close(M.Now); Blame.Close(); Frames.Close(); Kern.Close(); Fix.RestoreAll();
+            Cast.Dispose(); Rounds.Close(M.Now); Blame.Close(); Frames.Close(); Kern.Close(); Fix.RestoreAll(true);
         }
     }
 }

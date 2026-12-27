@@ -207,10 +207,11 @@ namespace LagWatch
             catch (Exception) { }
         }
 
+        public void SaveRules(List<string> l) { lock (Rules) { Rules.Clear(); Rules.AddRange(l); Save(); } }
         public void Save()
         {
             if (file == null) return;
-            try
+            lock (Rules) try
             {
                 var sb = new StringBuilder();
                 if (Lang.Length > 0) sb.Append("lang=").Append(Lang).Append('\n');

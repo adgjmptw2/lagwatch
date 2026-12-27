@@ -69,6 +69,11 @@ namespace LagWatch
         public readonly Dictionary<string, App> Apps = new Dictionary<string, App>(256);
         public Proc Game;
         public readonly GameStat G = new GameStat();
+        public readonly Hw Hw = new Hw();
+        public readonly Recent Recent = new Recent();
+        /// <summary>프로세스마다 디스크만 따로 세어 주는 윈도우(11 24H2부터). 아니면 네트워크까지 섞인 입출력을 쓴다.</summary>
+        public static readonly bool DiskOnly = Build >= 26100;
+        static int Build { get { int n; try { object v = Microsoft.Win32.Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion", "CurrentBuildNumber", "0"); return int.TryParse(v as string, out n) ? n : 0; } catch (Exception) { return 0; } } }
         public int ForegroundPid;
         public double Now, StartedAt;
 
@@ -171,15 +176,19 @@ namespace LagWatch
                 st = Native.NtQuerySystemInformation(Native.SystemProcessInformation, buf, bufLen, out ret);
             }
             if (st != 0) return;
+            if (bufLen > 1536 * 1024 && ret < bufLen / 4) { bufRoom = Math.Max(ret + 96 * 1024, 640 * 1024); } // 프로세스가 잠깐 몰렸다 빠지면 자리를 돌려준다
             double now = sw.Elapsed.TotalSeconds;
             double dt = lastAt < 0 ? 0 : now - lastAt;
             if (dt > 0 && dt < 0.08) return; // 너무 가까운 표본은 버림
             bool gap = dt > 30;              // 절전에서 깨어남
             lastAt = now;
+            // 드라이버가 늦게 답해도 화면이 기다리지 않게 잠그기 전에. 창을 안 보면 20초에 한 번(열었을 때 그릴 것만)
+            if (Visible || gap || now - hwAt >= 19) { hwAt = now; Hw.Measure(now, gap); }
+            if (!Visible) { if (hung.Count > 0) hung.Clear(); hungAt = -100; } else if (now - hungAt >= 2.8) { hungAt = now; Frozen.Find(hung); }
 
             lock (Sync)
             {
-                Now = now;
+                Now = now; Hw.Show();
                 if (StartedAt == 0) { StartedAt = now; fiveAt = now; }
                 uint fpid; Native.GetWindowThreadProcessId(Native.GetForegroundWindow(), out fpid);
                 ForegroundPid = (int)fpid;
@@ -188,13 +197,16 @@ namespace LagWatch
                 ReadProcs(now, dt, gap);
                 ReadClock(now);
                 Aggregate();
+                Recent.Add(now, (float)TotalCpu * 100, RamTotal > 0 ? 100 - 100f * RamAvail / RamTotal : 0, CommitLimit > 0 ? 100f * Commit / CommitLimit : 0, Hw.Gpu, Hw.Disk);
                 if (gap) { Rules.Reset(); fiveAt = now; }
                 else if (dt > 0) { Rules.Eval(now, dt); Record(dt); }
                 if (now - fiveAt >= 300) { fiveAt += Math.Floor((now - fiveAt) / 300) * 300; FiveTick(now); }
                 Log.Tick(now);
             }
+            if (bufRoom != 0) { buf = (byte*)Marshal.ReAllocHGlobal((IntPtr)buf, (IntPtr)bufRoom); bufLen = bufRoom; bufRoom = 0; }
             if (AfterStep != null) AfterStep(now);
         }
+        readonly HashSet<int> hung = new HashSet<int>(); int bufRoom; double hwAt = -100, hungAt = -100;
 
         static float Ema(double prev, double v, double dt, double tau)
         {
@@ -314,7 +326,7 @@ namespace LagWatch
             var q = new Proc
             {
                 Pid = pid, Create = create, Name = name, ParentPid = (int)*(long*)(p + 0x58), Session = *(int*)(p + 0x64),
-                FirstSeen = now, IsGame = Set.Games.Contains(name), Cycles = *(long*)(p + 0x18), HardFaults = *(uint*)(p + 0x10)
+                FirstSeen = now, IsGame = Set.Games.Contains(name), Cycles = *(long*)(p + 0x18), HardFaults = *(uint*)(p + 0x10), Io = IoOf(p)
             };
             string key, label; bool script, service;
             Names.Classify(q, out key, out label, out script, out service);
@@ -370,18 +382,30 @@ namespace LagWatch
             if (q.Commit < q.BucketMin) q.BucketMin = q.Commit;
             if (q.Handles < q.HandleMin) q.HandleMin = q.Handles;
 
+            long io = IoOf(p); q.Hung = hung.Count > 0 && hung.Contains(q.Pid);
             if (dt > 0 && !gap)
             {
+                q.Disk = Ema(q.Disk, Math.Max(0, io - q.Io) / dt, dt, 0.7); if (q.Disk < 1) q.Disk = 0;
                 double cores = Math.Max(0, (cyc - q.Cycles) / (tscHz * dt));
                 if (cores > Lps * 1.5) cores = 0;
                 q.Cores = Ema(q.Cores, cores, dt, 0.7);
                 q.FaultsPerSec = Ema(q.FaultsPerSec, unchecked(hf - q.HardFaults) / dt, dt, 1.5);
             }
-            q.Cycles = cyc; q.HardFaults = hf;
+            else if (gap) q.Disk = 0; // 자기 전 값은 뜻이 없다
+            q.Cycles = cyc; q.HardFaults = hf; q.Io = io;
 
             if (q.IsGame || q.Cores >= 0.6 || (q.Threads != null && q.Cores >= 0.4)) TrackThreads(q, p, now, gap);
             else if (q.Threads != null) { q.Threads = null; q.ThreadsAt = -1; q.Hot = 0; q.HotSince = -1; }
             else q.Hot = q.Cores;
+        }
+
+        /// <summary>디스크에서 읽고 쓴 누적 바이트. 스레드 기록 바로 뒤에 붙어 있고, 이름은 그보다 뒤에 있어야 맞는 자리다.</summary>
+        static long IoOf(byte* p)
+        {
+            if (!DiskOnly) return *(long*)(p + 0xE8) + *(long*)(p + 0xF0);
+            byte* e = p + 0x100 + *(int*)(p + 4) * 80L; int next = *(int*)p; byte* name = *(byte**)(p + 0x40);
+            if (name == null ? next != 0 && e + 40 > p + next : name < e + 40 || next != 0 && name >= p + next) return 0;
+            return *(long*)e + *(long*)(e + 8);
         }
 
         void TrackThreads(Proc q, byte* p, double now, bool gap)
@@ -436,13 +460,13 @@ namespace LagWatch
         {
             foreach (var a in Apps.Values)
             {
-                a.Count = 0; a.Cores = 0; a.Hot = 0; a.Ws = 0; a.Commit = 0; a.Leaking = false; a.LeakGrow = 0; a.LeakMinutes = 0;
+                a.Count = 0; a.Cores = 0; a.Hot = 0; a.Ws = 0; a.Commit = 0; a.Disk = 0; a.Hung = false; a.Leaking = false; a.LeakGrow = 0; a.LeakMinutes = 0;
             }
             foreach (var q in Procs.Values)
             {
                 var a = q.App;
                 if (a == null) continue;
-                a.Count++; a.Cores += q.Cores; a.Ws += q.Ws; a.Commit += q.Commit;
+                a.Count++; a.Cores += q.Cores; a.Ws += q.Ws; a.Commit += q.Commit; a.Disk += q.Disk; a.Hung |= q.Hung;
                 if (q.Hot > a.Hot) a.Hot = q.Hot;
                 if (q.Leaking)
                 {

@@ -184,12 +184,12 @@ namespace LagWatch
         void Chip(Outcome o, double t, bool bar, float l, float tp, float w, float h, float fx, float fy, float vw)
         {
             double a = t - (Quiet ? 0 : .2); if (a < 0) return; float k = Quiet ? 1 : Back1(a / .34), show = Quiet ? 1 : Clamp(a / .12) * (1 - Clamp((t - (Long - .4)) / .4));
-            double v = o.Gain * (Quiet ? 1 : Out(a / .8)); string num = v.ToString(o.Gain >= .95 ? "0.0" : "0.00") + "GB", what = o.Op == "tempdel" ? Tx("삭제", "deleted") : Tx("확보", "freed"); bool small = vw < 460; var ns = F.Din(small ? 25 : 31); var ts = small ? F.Wide(14.5f, 700) : F.Sans(16, 700);
+            double v = o.Gain * (Quiet ? 1 : Out(a / .8)); string num = v.ToString(o.Gain >= .95 ? "0.0" : "0.00") + "GB", what = o.Op == "tempdel" ? Tx("삭제", "deleted") : Tx("확보", "freed"); bool small = vw < 460; var ns = F.Din(small ? 25 : 31); var ts = F.Sans(small ? 14 : 16, 700);
             float nw = C.Measure(num, ns), cw = nw + 7 + C.Measure(what, ts) + 34, ch = small ? 40 : 46, cx = bar ? (w < 150 ? l + w / 2 : l + w - 6 - cw / 2) : fx, cy = bar ? (o.Op == "tempdel" ? tp + 40 : w < 150 ? tp - 16 : tp + h / 2) : fy - 46;
             cx = Math.Max(cw / 2 + 6, Math.Min(vw - cw / 2 - 6, cx)); cy += (1 - k) * 22; if (show <= 0) return;
             if (show < 1) C.PushOpacity(show);
-            for (int i = 0; i < 4; i++) C.Round(cx - cw / 2 - i, cy - ch / 2 + 2 - i, cw + i * 2, ch + i * 2 + 2, ch / 2 + i, Col.Hex(0, .07f));
-            C.Round(cx - cw / 2, cy - ch / 2, cw, ch, ch / 2, FxChip); C.Mid(num, ns, cx - cw / 2 + 17, cy + 1, FxChipInk); C.Mid(what, ts, cx - cw / 2 + 17 + nw + 7, cy, FxChipInk.Fade(.8f));
+            for (int i = 0; i < 4; i++) C.Round(cx - cw / 2 - i, cy - ch / 2 + 2 - i, cw + i * 2, ch + i * 2 + 2, 9 + i, Col.Hex(0, .07f));
+            C.Round(cx - cw / 2, cy - ch / 2, cw, ch, 9, FxChip); C.Mid(num, ns, cx - cw / 2 + 17, cy + 1, FxChipInk); C.Mid(what, ts, cx - cw / 2 + 17 + nw + 7, cy, FxChipInk.Fade(.8f));
             if (show < 1) C.PopClip(IntPtr.Zero);
         }
         /// <summary>됐으면 체크, 안 됐으면 흔들리는 가위표</summary>
@@ -217,7 +217,7 @@ namespace LagWatch
             if (age > life) return false; bool still = Quiet; float k = still ? 1 : Back1(age / .3), show = still ? 1 : Clamp(age / .12) * (1 - Clamp((age - life + .3) / .3)); if (show <= 0) return true;
             float r = h * .25f, tw = C.Measure(text, st) + h * .95f + r, x = cx - tw / 2; cy += (1 - k) * 26; if (!still && (age < .5 || age > life - .5)) Animating = true;
             if (show < 1) C.PushOpacity(show);
-            C.Round(x, cy - h / 2, tw, h, h / 2, bg); var c = ok ? T.AOk : T.ARed; float ix = x + h * .24f + r, w = r * .24f; C.Circle(ix, cy, r, c); var wh = Col.Hex(0xffffff);
+            C.Round(x, cy - h / 2, tw, h, 8, bg); var c = ok ? T.AOk : T.ARed; float ix = x + h * .24f + r, w = r * .24f; C.Circle(ix, cy, r, c); var wh = Col.Hex(0xffffff);
             if (ok) { C.Line(ix - r * .42f, cy + r * .02f, ix - r * .1f, cy + r * .34f, wh, w); C.Line(ix - r * .1f, cy + r * .34f, ix + r * .45f, cy - r * .32f, wh, w); } else { C.Line(ix - r * .33f, cy - r * .33f, ix + r * .33f, cy + r * .33f, wh, w); C.Line(ix + r * .33f, cy - r * .33f, ix - r * .33f, cy + r * .33f, wh, w); }
             C.Mid(text, st, ix + r + h * .2f, cy, fg);
             if (show < 1) C.PopClip(IntPtr.Zero);

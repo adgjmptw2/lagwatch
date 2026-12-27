@@ -49,7 +49,7 @@ internal static class Desk2
     static void Click(IntPtr h, int x, int y) { IntPtr l = (IntPtr)((y << 16) | x); PostMessageW(h, 0x200, IntPtr.Zero, l); Thread.Sleep(120); PostMessageW(h, 0x201, (IntPtr)1, l); PostMessageW(h, 0x202, IntPtr.Zero, l); Thread.Sleep(900); }
     static string Mem(Process p) { p.Refresh(); return string.Format("커밋 {0:F1}MB 램 {1:F1}MB 핸들 {2} 스레드 {3} GDI {4} USER {5}", p.PrivateMemorySize64 / 1048576.0, p.WorkingSet64 / 1048576.0, p.HandleCount, p.Threads.Count, GetGuiResources(p.Handle, 0), GetGuiResources(p.Handle, 1)); }
 
-    static void Cpu(Process p, string what) { p.Refresh(); var c = p.TotalProcessorTime; Thread.Sleep(15000); p.Refresh(); Console.WriteLine("  {0}: 코어 하나의 {1:F1}%", what, (p.TotalProcessorTime - c).TotalSeconds / 15 * 100); }
+    static void Cpu(Process p, string what) { p.Refresh(); var c = p.TotalProcessorTime; Thread.Sleep(9000); p.Refresh(); Console.WriteLine("  {0}: 코어 하나의 {1:F1}%", what, (p.TotalProcessorTime - c).TotalSeconds / 9 * 100); }
     static int Main(string[] a)
     {
         Console.OutputEncoding = new UTF8Encoding(false);
@@ -71,18 +71,19 @@ internal static class Desk2
             IntPtr w = Find(p.Id, "렉 감시", 600); Ok(w != IntPtr.Zero, "켜면 큰 창이 열림"); Shot(w, dir + "\\dk0.png");
             Console.WriteLine("  창 열림 " + Mem(p));
             Cpu(p, "지금 화면 열어 둠");
-            int[] tx = { 55, 115, 190, 250, 325, 383 };
-            for (int i = 1; i < 6; i++) { Click(w, tx[i], 30); Thread.Sleep(700); Shot(w, dir + "\\dk" + i + ".png"); }
+            int[] tx = { 45, 97, 156, 227, 292, 345 };
+            for (int i = 1; i < 6; i++) { Click(w, tx[i], 23); Thread.Sleep(700); Shot(w, dir + "\\dk" + i + ".png"); }
             Ok(Find(p.Id, "렉 감시", 600) != IntPtr.Zero, "탭 여섯 개");
-            Click(w, 55, 30); Click(w, 480, 520); Thread.Sleep(900); Shot(w, dir + "\\dk5.png");
+            Click(w, 45, 23); Click(w, 480, 520); Thread.Sleep(900); Shot(w, dir + "\\dk5.png");
             Click(w, 200, 400);
-            Click(w, 172, 193); Thread.Sleep(3500); Cpu(p, "코어 보기 열어 둠"); Shot(w, dir + "\\dk6.png");
-            PostMessageW(w, 0x112, (IntPtr)0xF020, IntPtr.Zero); Thread.Sleep(4000); Console.WriteLine("  최소화 " + Mem(p)); PostMessageW(w, 0x112, (IntPtr)0xF120, IntPtr.Zero); Thread.Sleep(1500); Shot(w, dir + "/dk7.png"); Ok(!p.HasExited && Find(p.Id, "렉 감시", 600) != IntPtr.Zero, "최소화했다 다시 열기"); Console.WriteLine("  다시 엶 " + Mem(p));
+            Click(w, 205, 148); Thread.Sleep(3500); Cpu(p, "코어 보기 열어 둠"); Shot(w, dir + "\\dk6.png");
+            foreach (int key in new[] { 0x36, 0x34, 0x31 }) { PostMessageW(w, 0x100, (IntPtr)key, IntPtr.Zero); Thread.Sleep(700); Shot(w, dir + "\\dkkey" + (key - 0x30) + ".png"); }
+            PostMessageW(w, 0x112, (IntPtr)0xF020, IntPtr.Zero); Thread.Sleep(4000); Cpu(p, "최소화"); Console.WriteLine("  최소화 " + Mem(p)); PostMessageW(w, 0x112, (IntPtr)0xF120, IntPtr.Zero); Thread.Sleep(1500); Shot(w, dir + "/dk7.png"); Ok(!p.HasExited && Find(p.Id, "렉 감시", 600) != IntPtr.Zero, "최소화했다 다시 열기"); Console.WriteLine("  다시 엶 " + Mem(p));
             PostMessageW(w, 0x10, IntPtr.Zero, IntPtr.Zero); Thread.Sleep(2500);
             p.Refresh(); Ok(!p.HasExited && Find(p.Id, "렉 감시", 600) == IntPtr.Zero, "닫아도 계속 켜져 있음"); Console.WriteLine("  창 닫음 " + Mem(p));
             var p2 = Run(exe, "--id dt"); Ok(p2.WaitForExit(5000), "두 번째 실행은 바로 끝남"); Thread.Sleep(1800); w = Find(p.Id, "렉 감시", 600); Ok(w != IntPtr.Zero, "대신 원래 창이 열림");
             PostMessageW(w, 0x10, IntPtr.Zero, IntPtr.Zero); Thread.Sleep(2000);
-            p.Refresh(); var c0 = p.TotalProcessorTime; Thread.Sleep(30000); p.Refresh(); Console.WriteLine("  창 닫고 30초: 코어 하나의 {0:F2}%  {1}", (p.TotalProcessorTime - c0).TotalSeconds / 30 * 100, Mem(p));
+            p.Refresh(); var c0 = p.TotalProcessorTime; Thread.Sleep(20000); p.Refresh(); Console.WriteLine("  창 닫고 20초: 코어 하나의 {0:F2}%  {1}", (p.TotalProcessorTime - c0).TotalSeconds / 20 * 100, Mem(p));
             Run(exe, "--id dt --quit").WaitForExit(4000); Ok(p.WaitForExit(8000), "--quit 으로 조용히 끝남");
             foreach (var k in new[] { "panel", "mini" })
             {

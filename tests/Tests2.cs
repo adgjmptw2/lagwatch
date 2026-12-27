@@ -14,7 +14,9 @@ namespace LagWatch
 
         static void More()
         {
-            FrameTest(); KernTest(); RuleText(); SeriesTest(); GroupTest(); TempTest(); TrimTest(); FixReal(); PartsTest(); UiTest(); TimeTest(); UsageTest(); FailTest(); GameTests(); StreamTests();
+            if (In(2)) { FrameTest(); KernTest(); RuleText(); SeriesTest(); GroupTest(); TempTest(); TrimTest(); FixReal(); EcoReal(); LimitsBack(); RulesRace(); RecoverTest(); PrioTest(); BgTest(); } // 같은 이름의 시험 프로그램을 쓰는 것끼리
+            if (In(3)) { PartsTest(); UiTest(); TableTest(); TimeTest(); UsageTest(); FailTest(); }
+            if (In(4)) { GameTests(); StreamTests(); RecentTest(); HwTest(); DiskTest(); HungTest(); }
             try { Directory.Delete(Tmp, true); } catch (Exception) { }
         }
 
@@ -210,7 +212,7 @@ namespace LagWatch
                     gm.Kill(); gm.WaitForExit();
                 }
                 Thread.Sleep(200); step(); Ok(m.Game == null, "게임 꺼짐"); f.Tick(); Ok(Pri(p) == pr0 && Aff(p) == full, "게임이 끝나면 되돌림");
-                f.Set(new Rule { Key = "lwchild", Label = "시험", Cores = 2, Prio = 1, Once = true }); using (var gm = Go("lwgame", 60)) { Thread.Sleep(300); step(); f.Tick(); Ok(Pri(p) == 0x4000, "이번 게임만: 걸림"); gm.Kill(); gm.WaitForExit(); }
+                f.Remove("lwchild"); f.Set(new Rule { Key = "lwchild", Label = "시험", Cores = 2, Prio = 1, Once = true }); using (var gm = Go("lwgame", 60)) { Thread.Sleep(300); step(); f.Tick(); Ok(Pri(p) == 0x4000, "이번 게임만: 걸림"); gm.Kill(); gm.WaitForExit(); }
                 Thread.Sleep(200); step(); f.Tick(); Ok(Pri(p) == pr0 && f.Find("lwchild") == null && set.Rules.Count == 0, "이번 게임만: 끝나면 사라짐");
                 // 시작 프로그램에 등록된 명령으로 껐다 켜기(시험용 등록을 만들고 지운다)
                 using (var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run"))

@@ -9,8 +9,8 @@ using static LagWatch.Lang;
 
 [assembly: AssemblyTitle("LagWatch")]
 [assembly: AssemblyProduct("LagWatch")]
-[assembly: AssemblyVersion("1.7.1.0")]
-[assembly: AssemblyFileVersion("1.7.1.0")]
+[assembly: AssemblyVersion("1.8.0.0")]
+[assembly: AssemblyFileVersion("1.8.0.0")]
 
 namespace LagWatch
 {
@@ -129,11 +129,13 @@ namespace LagWatch
             return 0;
         }
 
+        static double DiskSum(Monitor m) { double s = 0; lock (m.Sync) foreach (var q in m.Procs.Values) s += q.Disk; return s / 1048576; }
+
         /// <summary>창 없이 돌리며 이 프로그램 자신의 사용량을 잰다</summary>
         static int Bench(string[] args, int sec)
         {
             var m = Headless(args); var d = new Doctor(m, null);
-            m.Visible = Has(args, "--visible"); d.WantCores = Has(args, "--cores");
+            m.Visible = Has(args, "--visible"); if (Has(args, "--eco")) Eco.Self(true); d.WantCores = Has(args, "--cores");
             System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.Batch;
             m.AfterStep = t => { d.Tick(t); Tidy.Step(); };
             m.Start();
@@ -149,6 +151,7 @@ namespace LagWatch
             if (d.Blame.Running) Console.WriteLine("스레드 교체 초당 {0:F0}번", (d.Blame.Events - ev0) / t1);
             Console.WriteLine("CPU {0:F3}s / {1:F0}s = 코어 하나의 {2:F2}% (전체의 {3:F3}%)", used, t1, used / t1 * 100, used / t1 * 100 / Environment.ProcessorCount);
             Console.WriteLine("커밋 {0:F1}MB, 램 {1:F1}MB, GC0 {2}번, GC2 {3}번, 마지막 표본 {4:F1}ms, 게임 {5}, {6:F0}fps 최대 {7:F1}ms 끊김 {8}", Self.Commit, Self.Ram, GC.CollectionCount(0) - g0, GC.CollectionCount(2) - g2, m.LastStepMs, m.Game != null, d.Fps, d.MaxMs, d.Hitch1m);
+            Console.WriteLine("GPU {0:F1}% {1:F2}/{2:F2}GB, 디스크 {3:F1}% [{4}] 읽기 {5:F2} 쓰기 {6:F2}MB/s, 프로세스 합 {7:F2}MB/s", m.Hw.Gpu, m.Hw.VramUsed / 1073741824, m.Hw.VramTotal / 1073741824, m.Hw.Disk, m.Hw.DiskName, m.Hw.ReadBps / 1048576, m.Hw.WriteBps / 1048576, DiskSum(m));
             if (cast != null) { Console.WriteLine("방송 기록: 상태 {0}, 줄 {1}, 파일 {2}", cast.State, cast.Rows, cast.FilePath ?? "-"); cast.Dispose(); }
             d.Dispose(); m.Stop();
             return 0;
@@ -281,7 +284,7 @@ namespace LagWatch
             if (test == "panel") { TogglePanel(); panel.Pinned = true; }
             else if (test == "mini") { mini = new MiniWin(d); See2(true); mini.Pop(new Win.PT(700, 600)); }
             else if (test != null && test.StartsWith("cycle")) Timer(4, test == "cycle" ? 700 : 250);
-            else if (show) OpenMain(-1); else Trim();
+            else if (show) OpenMain(-1); else { Eco.Self(true); Trim(); }
         }
         public void Run() { Loop.Run(new[] { open.SafeWaitHandle.DangerousGetHandle(), quit.SafeWaitHandle.DangerousGetHandle() }, i => { if (i == 0) OpenMain(-1); else Quit(); }); GC.KeepAlive(this); }
 
@@ -311,7 +314,8 @@ namespace LagWatch
 
         bool InGame() { return m.Game != null; }
         void Data() { if (main != null) main.Data(); if (panel != null) panel.Data(); if (mini != null) mini.Data(); }
-        void See() { m.Visible = (main != null && main.Visible) || (panel != null && panel.Visible) || (mini != null && mini.Visible); if (m.Visible) m.Wake(); }
+        /// <summary>보고 있는 창이 있는지. 최소화한 창은 안 보는 것이라 5초마다만 재고, 렉 감시도 효율 모드로 돈다.</summary>
+        void See() { bool was = m.Visible; m.Visible = (main != null && main.Visible && !main.Iconic) || (panel != null && panel.Visible) || (mini != null && mini.Visible); Eco.Self(!m.Visible); if (m.Visible && !was) m.Wake(); }
 
         /// <summary>전체 화면을 쓰는 중이면 끝날 때까지 알림을 미룬다.</summary>
         bool streamNote;
@@ -433,7 +437,7 @@ namespace LagWatch
             main.V.C.Relax(); GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); Native.HeapOptimize(); main.Data();
         }
 
-        void See2(bool on) { m.Visible = on; m.Wake(); }
+        void See2(bool on) { m.Visible = on; Eco.Self(!on); m.Wake(); }
 
         /// <summary>작업 표시줄 옆, 트레이 쪽 구석</summary>
         Win.PT Corner(float pad, bool atMouse)
@@ -472,7 +476,8 @@ namespace LagWatch
             {
                 main = new MainWin(d) { Busy = InGame };
                 main.Small = () => { if (main == null) return; main.Close(); Loop.Post(() => { if (panel == null || !panel.Visible) TogglePanel(); }); };
-                main.Minimized = () => { if (main == null) return; main.V.C.Sleep(); Icons.Clear(); Trim(); };
+                main.Minimized = () => { if (main == null) return; main.V.C.Sleep(); Icons.Clear(); See(); Trim(); };
+                main.Restored = See;
                 main.Closed = () => { main = null; See(); Loop.Post(Rest); };
             }
             if (page >= 0) main.V.Go(page);
