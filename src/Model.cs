@@ -75,6 +75,9 @@ namespace LagWatch
         public uint HardFaults;
         public long Commit, Ws;
         public int Handles, ThreadCount;
+        public long Io;             // 디스크에서 읽고 쓴 누적 바이트
+        public double Disk;         // 초당 바이트
+        public bool Hung;           // 창이 응답하지 않음
 
         public double Cores;        // 지금 쓰는 코어 수
         public double Hot;          // 가장 바쁜 스레드가 코어 하나를 쓴 비율
@@ -107,6 +110,8 @@ namespace LagWatch
         public int Count;
         public double Cores, Hot;
         public long Ws, Commit;
+        public double Disk;
+        public bool Hung;
         public bool Leaking;
         public float LeakGrow;
         public int LeakMinutes;

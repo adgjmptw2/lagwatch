@@ -387,7 +387,12 @@ namespace LagWatch
         {
             if (px == null) return; float a = c.A * alpha, k = lw / 2 * Scale; rad = Math.Min(rad, Math.Min(w, h) / 2) * Scale; float l = X(x), t = Y(y), r = X(x + w), b = Y(y + h); uint rgb = Pack(c);
             int y0 = Math.Max(ct, (int)Math.Floor(t - k - 1)), y1 = Math.Min(cb, (int)Math.Ceiling(b + k + 1)), xa = Math.Max(cl, (int)Math.Floor(l - k - 1)), xb = Math.Min(cr, (int)Math.Ceiling(r + k + 1));
-            for (int yy = y0; yy < y1; yy++) for (int xx = xa; xx < xb; xx++) { float o = RRect(xx + .5f, yy + .5f, l - k, t - k, r + k, b + k, rad + k); if (o > 0) Soft1(yy, xx, rgb, a * Math.Max(0, o - RRect(xx + .5f, yy + .5f, l + k, t + k, r - k, b - k, Math.Max(0, rad - k)))); }
+            for (int yy = y0; yy < y1; yy++)
+            {
+                // 안쪽은 비어 있으니 건너뛴다. 큰 상자는 거의 다 안쪽이다
+                float cy = yy + .5f, side = k + 1 + (cy > t + rad + k + 1 && cy < b - rad - k - 1 ? 0 : rad); bool hollow = cy > t + k + 1 && cy < b - k - 1; int s0 = hollow ? (int)Math.Ceiling(l + side) : xb, s1 = hollow ? (int)Math.Floor(r - side) : xb;
+                for (int xx = xa; xx < xb; xx++) { if (xx == s0 && s1 > s0) { xx = s1 - 1; continue; } float o = RRect(xx + .5f, yy + .5f, l - k, t - k, r + k, b + k, rad + k); if (o > 0) Soft1(yy, xx, rgb, a * Math.Max(0, o - RRect(xx + .5f, yy + .5f, l + k, t + k, r - k, b - k, Math.Max(0, rad - k)))); }
+            }
         }
         public void Circle(float cx, float cy, float r, Col c) { Round(cx - r, cy - r, r * 2, r * 2, r, c); }
         readonly P2[] quad = new P2[4];

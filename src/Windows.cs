@@ -88,6 +88,7 @@ namespace LagWatch
         [DllImport("user32.dll")] public static extern IntPtr CallWindowProcW(IntPtr f, IntPtr h, int m, IntPtr w, IntPtr l);
         [DllImport("user32.dll")] public static extern bool HideCaret(IntPtr h);
         [DllImport("user32.dll")] public static extern bool ShowCaret(IntPtr h);
+        [DllImport("user32.dll")] public static extern short GetKeyState(int vk);
         [DllImport("gdi32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr CreateFontW(int h, int w, int e, int o, int wt, int it, int un, int st, int cs, int op, int cp, int q, int pf, string f);
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr GetModuleHandleW(string n);
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr LoadLibraryW(string n);
@@ -295,7 +296,7 @@ namespace LagWatch
         readonly Action onDirty;
         bool queued, drawing; int running;
         int touch = Environment.TickCount; // 만지는 동안만 자주 그린다
-        public Func<bool> Busy; public Action Minimized, Small, Closed;
+        public Func<bool> Busy; public Action Minimized, Restored, Small, Closed; bool iconic;
         /// <summary>마지막으로 만진 뒤 지난 시간(ms)</summary>
         public int Quiet { get { return Environment.TickCount - touch; } }
         public bool Iconic { get { return Win.IsIconic(H); } }
@@ -315,7 +316,7 @@ namespace LagWatch
         public void Close() { if (H != IntPtr.Zero) Win.Send(H, 0x10, IntPtr.Zero, IntPtr.Zero); }
 
         bool Shown { get { return Visible && !Iconic; } }
-        void Cores() { D.WantCores = Shown && V.Page == MainView.Now && V.Cores; }
+        void Cores() { D.WantCores = Shown && V.Page == MainView.Now && V.Cores && V.By == Snap.Cpu; }
         public void Data() { if (!Shown) return; V.Refresh(); Paint_(); Cores(); }
 
         void Redraw()
@@ -334,19 +335,28 @@ namespace LagWatch
             {
                 if (find == IntPtr.Zero)
                 {
-                    font = Win.CreateFontW(-(int)(25 * scale), 0, 0, 0, 700, 0, 0, 0, 1, 0, 0, 5, 0, Tx("맑은 고딕", "Segoe UI")); findH = (int)Math.Ceiling(25 * scale * 1.34);
+                    font = Win.CreateFontW(-(int)Math.Round(16 * scale), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, Tx("맑은 고딕", "Segoe UI")); findH = (int)Math.Ceiling(16 * scale * 1.34);
                     find = Win.CreateWindowExW(0, "EDIT", "", 0x40000080, 0, 0, 10, findH, H, (IntPtr)1, Win.GetModuleHandleW(null), IntPtr.Zero);
                     Win.Send(find, 0x30, font, (IntPtr)1); editProc = EditRoute; editOld = Win.SetWindowLongPtr(find, -4, Marshal.GetFunctionPointerForDelegate(editProc)); Loop.Edit = find; Loop.EditKey = EditKey;
                 }
-                Win.SetWindowPos(find, IntPtr.Zero, (int)(46 * scale), (int)(76 * scale), Math.Max(10, c.W - (int)(240 * scale)), findH, 0x14);
+                var b = MainView.FindBox; Win.SetWindowPos(find, IntPtr.Zero, (int)((b.L + 11) * scale), (int)(b.T * scale + (b.H * scale - findH) / 2), Math.Max(10, (int)((b.W - 22) * scale)), findH, 0x14);
             }
             if (find == IntPtr.Zero || findOn == show) return; findOn = show; Win.ShowWindow(find, show ? 5 : 0); if (show) Win.SetFocus(find); else if (Win.GetFocus() == find) Win.SetFocus(H);
         }
         bool EditKey(int vk)
         {
-            if (vk != 0x1B) return false;
+            if (vk != 0x1B) return Shortcut(vk);
             if (Win.GetWindowTextLengthW(find) > 0) Win.SetWindowTextW(find, ""); else Close(); return true;
         }
+        /// <summary>Ctrl+1~7, Ctrl+Tab, Ctrl+F. 글 상자에 있을 때도 먹는다.</summary>
+        bool Shortcut(int vk)
+        {
+            if (Win.GetKeyState(0x11) >= 0 || Win.GetKeyState(0x12) < 0 || V.Asking) return false;
+            if (vk == 0x46) { V.Open = null; if (V.Page != MainView.Prog) V.Go(MainView.Prog); Place(); if (find != IntPtr.Zero) { Win.SetFocus(find); Win.Send(find, 0xB1, IntPtr.Zero, (IntPtr)(-1)); } Paint_(); return true; }
+            if (vk == 9) { V.Step(Win.GetKeyState(0x10) < 0 ? -1 : 1); return true; }
+            return Tab(vk);
+        }
+        bool Tab(int vk) { int t = vk >= 0x31 && vk <= 0x37 ? V.TabAt(vk - 0x31) : -1; if (t >= 0) V.Go(t); return t >= 0; }
         delegate IntPtr EditProc(IntPtr h, int m, IntPtr w, IntPtr l); EditProc editProc; IntPtr editOld; bool composing, empty = true;
         /// <summary>빈 글 상자에 안내 글자. 윈도우 것은 어두운 바탕에서 안 보인다.</summary>
         IntPtr EditRoute(IntPtr h, int m, IntPtr w, IntPtr l)
@@ -355,7 +365,7 @@ namespace LagWatch
             if (m == 0x10D || m == 0x10E) { composing = m == 0x10D; Win.InvalidateRect(h, IntPtr.Zero, true); }
             else if (m == 0xF && !composing && font != IntPtr.Zero && Win.GetWindowTextLengthW(h) == 0)
             {
-                var T = Theme.Cur; IntPtr dc = Win.GetDC(h), old = D2.SelectObject(dc, font); Win.HideCaret(h); Win.SetBkMode(dc, 1); Win.SetTextColor(dc, Bgr(T.Dark ? Col.Hex(0xa4adb8) : Col.Hex(0x3d5563))); string hint = Tx("프로그램 검색", "Search apps"); Win.TextOutW(dc, 2, 0, hint, hint.Length); Win.ShowCaret(h); D2.SelectObject(dc, old); Win.ReleaseDC(h, dc);
+                var T = Theme.Cur; IntPtr dc = Win.GetDC(h), old = D2.SelectObject(dc, font); Win.HideCaret(h); Win.SetBkMode(dc, 1); Win.SetTextColor(dc, Bgr(T.Bg.To(T.Fg, .58f))); string hint = Tx("프로그램 검색", "Search apps"); Win.TextOutW(dc, 2, 0, hint, hint.Length); Win.ShowCaret(h); D2.SelectObject(dc, old); Win.ReleaseDC(h, dc);
             }
             return r;
         }
@@ -364,7 +374,7 @@ namespace LagWatch
         {
             var T = Theme.Cur; Win.RC rc; Win.GetClientRect(H, out rc); var c = T.Bg.To(T.Fg, T.Faint.A); int v = Bgr(c);
             if (v != brushOf) { if (brush != IntPtr.Zero) D2.DeleteObject(brush); brush = Win.CreateSolidBrush(v); brushOf = v; }
-            Win.SetTextColor(dc, Bgr(T.Dark ? Col.Hex(0xffffff) : Col.Hex(0x08202f))); Win.SetBkColor(dc, v); return brush;
+            Win.SetTextColor(dc, Bgr(T.Fg)); Win.SetBkColor(dc, v); return brush;
         }
 
         // ---- 그리기 ----
@@ -410,10 +420,10 @@ namespace LagWatch
                         bool L = p.X < e, R = p.X >= c.W - e, T = p.Y < e, B = p.Y >= c.H - e; int hit = T && L ? 13 : T && R ? 14 : B && L ? 16 : B && R ? 17 : L ? 10 : R ? 11 : T ? 12 : B ? 15 : 0;
                         if (hit != 0) { r = (IntPtr)hit; return true; }
                     }
-                    r = (IntPtr)(p.Y < 56 * scale && !V.Clickable(p.X / scale, p.Y / scale) && V.Open == null && !V.Asking ? 2 : 1); return true;
+                    r = (IntPtr)(p.Y < MainView.Top * scale && !V.Clickable(p.X / scale, p.Y / scale) && V.Open == null && !V.Asking ? 2 : 1); return true;
                 }
                 case 0x24: { var q = (Win.PT*)l; q[3] = new Win.PT((int)(960 * scale), (int)(640 * scale)); return true; }
-                case 0x5: if (H == IntPtr.Zero || V == null || V.PageChanged == null) return true; Place(); if ((int)w == 1) { if (Minimized != null) Minimized(); } else Win.InvalidateRect(H, IntPtr.Zero, false); return true;
+                case 0x5: if (H == IntPtr.Zero || V == null || V.PageChanged == null) return true; Place(); if ((int)w == 1) { iconic = true; if (Minimized != null) Minimized(); } else { if (iconic) { iconic = false; if (Restored != null) Restored(); } Win.InvalidateRect(H, IntPtr.Zero, false); } return true;
                 case 0x7: if (findOn) { Win.SetFocus(find); return true; } return false;
                 case 0x200: { Track(); touch = Environment.TickCount; float x = Win.X(l) / scale, y = Win.Y(l) / scale; if (V.MouseMove(x, y)) Paint_(); Win.SetCursor(V.Clickable(x, y) ? Win.Hand : Win.Arrow); return true; }
                 case 0x20: if ((l.ToInt64() & 0xffff) == 1 && w == H) { r = (IntPtr)1; return true; } return false;
@@ -426,7 +436,7 @@ namespace LagWatch
                 case 0x100:
                     touch = Environment.TickCount; int k = (int)w;
                     if (k == 0x1B) { if (V.Asking) V.AskNo(); else if (V.Open != null) V.Open = null; else { Close(); return true; } Place(); Paint_(); }
-                    else if (k >= 0x31 && k <= 0x36) V.Go(k - 0x31);
+                    else if (!Shortcut(k) && !V.Asking) Tab(k);
                     return true;
                 case 0x111: if (l == find && (w.ToInt64() >> 16 & 0xffff) == 0x300) { var sb = new StringBuilder(Win.GetWindowTextLengthW(find) + 1); Win.GetWindowTextW(find, sb, sb.Capacity); V.Find = sb.ToString(); if (empty != (sb.Length == 0)) { empty = sb.Length == 0; Win.InvalidateRect(find, IntPtr.Zero, true); } Redraw(); } return true;
                 case 0x133: r = EditColor(w); return true;

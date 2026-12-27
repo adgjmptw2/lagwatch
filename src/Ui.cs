@@ -9,26 +9,27 @@ namespace LagWatch
     internal sealed class Theme
     {
         public bool Dark;
-        public Col Bg, Warn, Hot, WarnInk, HotInk, AWarn, ARed, S1, S2, S3, R1, R2, R3, Fg, Dim, Hair, Faint, Win, Rest, Sand, Red, Btn, Bfg, Glass, Sheet, Edge, Deep;
+        public Col Bg, Card, Warn, Hot, WarnInk, HotInk, AWarn, ARed, Fg, Faint, Win, Rest, Sand, Red, Btn, Bfg, Sheet;
         public Col[] W;
         public Col ABg, AFg, ADim, AWell, AFill, AOn, ARow, ABtn, AHot, AOk;
 
         static Col H(int v, float a = 1) { return Col.Hex(v, a); }
+        // 바탕은 색 없는 회색. 색은 사용량과 단계(주황·빨강)에만 쓴다.
         public static readonly Theme Night = new Theme
         {
-            Dark = true, Bg = H(0x0b1222), Warn = H(0xff8f2e), Hot = H(0xe8372c), WarnInk = H(0xffa04a), HotInk = H(0xff5a4f), AWarn = H(0xff9f0a), ARed = H(0xff453a), S1 = H(0x050913), S2 = H(0x0e1932), S3 = H(0x254069), R1 = H(0x1c0408), R2 = H(0x560c11), R3 = H(0x8f1c18),
-            Fg = H(0xffffff), Dim = H(0xffffff, .72f), Hair = H(0xffffff, .3f), Faint = H(0xffffff, .16f),
-            W = new[] { H(0x8fdcdb), H(0x5cbcc6), H(0x3798ae), H(0x247592), H(0x1b5a78) }, Win = H(0x174a67), Rest = H(0x113650), Sand = H(0xe2a83a), Red = H(0xe8372c),
-            Btn = H(0xffffff), Bfg = H(0x0b1424), Glass = H(0xffffff, .15f), Sheet = H(0x101c33), Edge = H(0x040c18, .55f), Deep = H(0x040b16),
-            ABg = H(0x17191c), AFg = H(0xf4f5f6), ADim = H(0xa3a9b0), AWell = H(0x26292d), AFill = H(0xf4f5f6), AOn = H(0x14161a), ARow = H(0x212428), ABtn = H(0x3a3e44), AHot = H(0xff5b2e), AOk = H(0x39b57a)
+            Dark = true, Bg = H(0x17181a), Card = H(0x1d1f22), Sheet = H(0x202226), Warn = H(0xec8a35), Hot = H(0xe24a46), WarnInk = H(0xf5a55c), HotInk = H(0xff716b), AWarn = H(0xec8a35), ARed = H(0xe24a46),
+            Fg = H(0xeff0f2), Faint = H(0xeff0f2, .08f),
+            W = new[] { H(0x97d3d8), H(0x58b2c1), H(0x3f93a5), H(0x33778a), H(0x2c6071) }, Win = H(0x4b545d), Rest = H(0x343a40), Sand = H(0xdba53f), Red = H(0xe24a46),
+            Btn = H(0xeff0f2), Bfg = H(0x17181a),
+            ABg = H(0x1b1c1f), AFg = H(0xeff0f2), ADim = H(0xa2a7ae), AWell = H(0x2a2c30), AFill = H(0xeff0f2), AOn = H(0x17181a), ARow = H(0x232528), ABtn = H(0x313439), AHot = H(0xff5b2e), AOk = H(0x39b57a)
         };
         public static readonly Theme Day = new Theme
         {
-            Dark = false, Bg = H(0xf1f5f8), Warn = H(0xf08a24), Hot = H(0xdf3227), WarnInk = H(0xb8520b), HotInk = H(0xb42318), AWarn = H(0xe8820c), ARed = H(0xe5281c), S1 = H(0x86c5e3), S2 = H(0xc3e4ee), S3 = H(0xf4ecd8), R1 = H(0xff8f7a), R2 = H(0xffc0a6), R3 = H(0xffe9d2),
-            Fg = H(0x08202f), Dim = H(0x08202f, .74f), Hair = H(0x08202f, .4f), Faint = H(0x08202f, .14f),
-            W = new[] { H(0x7fcfd2), H(0x52b3bf), H(0x3296ab), H(0x217a91), H(0x186177) }, Win = H(0x1d5f7c), Rest = H(0x164c66), Sand = H(0xe6ad3c), Red = H(0xdf3227),
-            Btn = H(0x08202f), Bfg = H(0xffffff), Glass = H(0xffffff, .55f), Sheet = H(0xf6fafb), Edge = H(0xffffff, .6f), Deep = H(0x0c3a50),
-            ABg = H(0xffffff), AFg = H(0x14161a), ADim = H(0x666c73), AWell = H(0xeceef0), AFill = H(0x14161a), AOn = H(0xffffff), ARow = H(0xf3f4f6), ABtn = H(0xdfe2e5), AHot = H(0xf04c1c), AOk = H(0x1f9a5e)
+            Dark = false, Bg = H(0xf6f6f7), Card = H(0xffffff), Sheet = H(0xffffff), Warn = H(0xec8a2a), Hot = H(0xd93a32), WarnInk = H(0xb3540d), HotInk = H(0xbf2a22), AWarn = H(0xe8820c), ARed = H(0xd93a32),
+            Fg = H(0x1c1e21), Faint = H(0x1c1e21, .07f),
+            W = new[] { H(0x86cad1), H(0x3d9fb0), H(0x2f8a9b), H(0x277282), H(0x205d6b) }, Win = H(0x8a949e), Rest = H(0xbcc3ca), Sand = H(0xdba135), Red = H(0xd93a32),
+            Btn = H(0x1c1e21), Bfg = H(0xffffff),
+            ABg = H(0xffffff), AFg = H(0x1c1e21), ADim = H(0x676c73), AWell = H(0xe9eaec), AFill = H(0x1c1e21), AOn = H(0xffffff), ARow = H(0xf2f3f4), ABtn = H(0xe6e7ea), AHot = H(0xf04c1c), AOk = H(0x1f9a5e)
         };
         public static Theme Cur = Night;
         public static void FromWindows()
@@ -49,9 +50,8 @@ namespace LagWatch
 
     internal static class F
     {
-        static readonly Dictionary<int, Style> sans = new Dictionary<int, Style>(), wide = new Dictionary<int, Style>(), din = new Dictionary<int, Style>();
+        static readonly Dictionary<int, Style> sans = new Dictionary<int, Style>(), din = new Dictionary<int, Style>();
         public static Style Sans(float size, int weight) { int k = (int)(size * 10) * 1000 + weight; Style s; if (!sans.TryGetValue(k, out s)) sans[k] = s = new Style("LW Sans", weight, size, size >= 36 ? -.045f : size >= 22 ? -.035f : -.022f); return s; }
-        public static Style Wide(float size, int weight) { int k = (int)(size * 10) * 1000 + weight; Style s; if (!wide.TryGetValue(k, out s)) wide[k] = s = new Style("LW Wide", weight, size, size >= 24 ? -.035f : -.02f); return s; }
         public static Style Din(float size) { int k = (int)(size * 10); Style s; if (!din.TryGetValue(k, out s)) din[k] = s = new Style("Bahnschrift", 600, size, 0, 4, false); return s; }
     }
 
@@ -61,14 +61,17 @@ namespace LagWatch
         public static string Num(double gb) { return gb >= .95 ? gb.ToString("0.0", C) : (gb * 1024).ToString("0", C); }
         public static string Unit(double gb) { return gb >= .95 ? "GB" : "MB"; }
         public static string Gb(double gb) { return Num(gb) + Unit(gb); }
-        public static string Val(int m, double v) { return m == Snap.Cpu ? v.ToString("0", C) + "%" : Gb(v); }
+        public static string Val(int m, double v) { return m == Snap.Disk ? Mb(v) + "MB/s" : m == Snap.Cpu ? v.ToString("0", C) + "%" : Gb(v); }
+        /// <summary>초당 MB. 작은 값은 한 자리 아래까지</summary>
+        public static string Mb(double v) { return v.ToString(v < 9.95 ? "0.0" : "#,0", C); }
+        public static string N(int v) { return v.ToString("#,0", C); }
         /// <summary>사용률</summary>
         public static string Pct(Snap s, int m) { double cap = s.Cap(m); return (cap > 0 ? s.Used(m) / cap * 100 : 0).ToString("0", C) + "%"; }
         /// <summary>남은 양</summary>
         public static string Left(Snap s, int m) { return m == Snap.Cpu ? (100 - Math.Round(s.Used(m), MidpointRounding.AwayFromZero)).ToString("0", C) + "%" : s.Left(m).ToString("0.0", C) + "GB"; }
         /// <summary>쓴 양 / 전체</summary>
         public static string Of(Snap s, int m) { return s.Used(m).ToString("0.0", C) + " / " + s.Cap(m).ToString(m == Snap.Ram ? "0" : "0.0", C) + "GB"; }
-        public static string Title(int m) { return m == Snap.Cpu ? "CPU" : m == Snap.Ram ? Tx("램", "RAM") : Tx("가상메모리", "Commit"); }
+        public static string Title(int m) { return m == Snap.Cpu ? "CPU" : m == Snap.Gpu ? "GPU" : m == Snap.Disk ? (Monitor.DiskOnly ? Tx("디스크", "Disk") : Tx("입출력", "I/O")) : m == Snap.Ram ? Tx("램", "RAM") : Tx("가상메모리", "Commit"); }
         public static string Clock(int epoch) { return History.Local(epoch).ToString("HH:mm"); }
     }
 
@@ -252,15 +255,15 @@ namespace LagWatch
             App a = g == null ? null : g.Main;
             byte[] px = a == null ? null : Icons.Get(a.Path);
             if (px != null) { C.Image(a.Path, px, Icons.Px, Icons.Px, x, y, size, size); return; }
-            string l; if (!Letters.TryGetValue(key ?? "", out l)) l = g != null && g.Label.Length > 0 ? g.Label.Substring(0, 1) : "";
-            C.Round(x, y, size, size, size * .26f, ink.Fade(.18f));
+            string l; if (!Letters.TryGetValue(key ?? "", out l)) l = g != null && g.Label.Length > 0 ? g.Label.Substring(0, 1) : string.IsNullOrEmpty(key) ? "" : key.Substring(0, 1).ToUpperInvariant();
+            C.Round(x, y, size, size, size * .2f, ink.Fade(.16f));
             C.Mid(l, F.Sans(size * .46f, 800), x + size / 2, y + size / 2, ink, 1);
         }
         void WinMark(float x, float y, float s, Col c) { float p = s * .14f, q = (s - p * 2 - s * .08f) / 2; C.Fill(x + p, y + p, q, q, c); C.Fill(x + s - p - q, y + p, q, q, c); C.Fill(x + p, y + s - p - q, q, q, c); C.Fill(x + s - p - q, y + s - p - q, q, q, c); }
         void Dots(float x, float y, float s, Col c) { for (int i = 0; i < 3; i++) C.Circle(x + s * (.24f + .26f * i), y + s / 2, s * .075f, c); }
         void Mark(string key, float x, float y, float s, Col c)
         {
-            C.Round(x, y, s, s, s * .26f, c.Fade(.16f));
+            C.Round(x, y, s, s, s * .2f, c.Fade(.14f));
             string t = key == "*ram" ? Tx("램", "RAM") : key == "*temp" ? Tx("임시", "TMP") : key == "*vm" ? "VM" : key == "*drv" ? "DR" : key == "*boot" ? "ER" : key == "*round" ? Tx("판", "FPS") : key == "*power" ? Tx("전원", "PWR") : "CPU";
             C.Mid(t, F.Sans(s * (t.Length > 2 ? .3f : .36f), 800), x + s / 2, y + s / 2, c, 1);
         }
@@ -277,30 +280,11 @@ namespace LagWatch
 
         protected void Pill(string id, string text, float x, float y, float w, float h, float rad, Col bg, Col fg, Style st, Action click)
         {
+            rad = Math.Min(rad, 7);
             float q = Squash(id), dx = Math.Min(5, w * q / 2), dy = h * q / 2; C.Round(x + dx, y + dy, w - dx * 2, h - dy * 2, rad, Over(id) ? bg.To(fg, .08f) : bg);
             Ripple(id, x + dx, y + dy, w - dx * 2, h - dy * 2, rad, fg);
             if (!Fuel(id, text, x, y, w, h, fg, st)) C.Mid(text, st, x + w / 2, y + h / 2, fg, 1);
             Zone(x, y, w, h, id, click);
-        }
-
-        static readonly P2[] star = MakeStars();
-        static P2[] MakeStars() { var p = new P2[90]; for (int i = 0; i < 90; i++) p[i] = new P2((i * 397.3f) % 1080 / 1080, (i * 91.7f) % 420 / 420); return p; }
-        protected void Stars(float w, float h)
-        {
-            if (!T.Dark) return;
-            for (int i = 0; i < 90; i++) { float r = i % 11 == 0 ? 1.9f : 1.2f; C.Fill(star[i].X * w, star[i].Y * h, r, r, Col.Hex(0xffffff, .12f + ((i * 7) % 10) / 22f)); }
-        }
-        protected void Sky(float w, float h, float red)
-        {
-            C.Clear(T.Bg);
-        }
-        readonly P2[] wave = new P2[64];
-        protected void Wave(float x, float y, float w, Col c)
-        {
-            int n = Math.Min(63, (int)(w / 30) + 2);
-            for (int i = 0; i < n; i++) wave[i] = new P2(x + w * i / (n - 1), y - ((i * 7 + 3) % 5) * 1.3f - (i % 2) * 2);
-            wave[0].Y = y - 3; wave[n - 1].Y = y - 3;
-            C.Clip(x, y - 12, w, 14); C.Area(wave, n, null, y + 2, c); C.Unclip();
         }
 
         public virtual void Dispose() { C.Dispose(); }
