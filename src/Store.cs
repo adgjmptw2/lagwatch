@@ -168,6 +168,7 @@ namespace LagWatch
         public bool Asc;
         public int W, H;
         public readonly List<string> TempOff = new List<string>(), TempOn = new List<string>();
+        public volatile string HideRam = "", HideHz = ""; // 알리지 않을 값: 2133/3200, 1920x1080@60/144
 
         public Settings(string file)
         {
@@ -201,12 +202,15 @@ namespace LagWatch
                         case "trimpct": AutoTrimPct = Math.Max(60, Math.Min(97, n)); break;
                         case "temp": if (!TempOff.Contains(v)) TempOff.Add(v); break;
                         case "tempon": if (!TempOn.Contains(v)) TempOn.Add(v); break;
+                        case "hide": Hide(v); break;
                     }
                 }
             }
             catch (Exception) { }
         }
 
+        /// <summary>"ram:2133/3200", "hz:1920x1080@60/144". 뒤가 비면 다시 알린다</summary>
+        public void Hide(string v) { if (v.StartsWith("ram:", StringComparison.Ordinal)) HideRam = v.Substring(4); else if (v.StartsWith("hz:", StringComparison.Ordinal)) HideHz = v.Substring(3); }
         public void SaveRules(List<string> l) { lock (Rules) { Rules.Clear(); Rules.AddRange(l); Save(); } }
         public void Save()
         {
@@ -221,6 +225,8 @@ namespace LagWatch
                 sb.Append("trim=").Append(AutoTrim ? 1 : 0).Append('\n').Append("trimgame=").Append(AutoTrimGame ? 1 : 0).Append('\n').Append("trimpct=").Append(AutoTrimPct).Append('\n').Append("bg=").Append(Bg ? 1 : 0).Append('\n').Append("boot=").Append(Boot).Append('\n').Append("blame=").Append(Blame ? 1 : 0).Append('\n');
                 foreach (var s in TempOff) sb.Append("temp=").Append(s).Append('\n');
                 foreach (var s in TempOn) sb.Append("tempon=").Append(s).Append('\n');
+                if (HideRam.Length > 0) sb.Append("hide=ram:").Append(HideRam).Append('\n');
+                if (HideHz.Length > 0) sb.Append("hide=hz:").Append(HideHz).Append('\n');
                 foreach (var s in Rules) sb.Append("rule=").Append(s).Append('\n');
                 foreach (var s in Ignore) sb.Append("ignore=").Append(s).Append('\n');
                 foreach (var s in Games) sb.Append("game=").Append(s).Append('\n');

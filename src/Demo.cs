@@ -56,6 +56,12 @@ namespace LagWatch
                 c = new Cause { Key = "lghub", Level = 1, Metric = 2, Title = Tx("G HUB 가상메모리 증가", "G HUB commit growing"), Short = Tx("G HUB 메모리 증가", "G HUB growing"), Why = Tx("최근 3시간 762MB → 852MB", "Last 3h: 762MB → 852MB"), ShortWhy = "762MB → 852MB" }; c.Acts.Add(new Act(Tx("게임 후 재시작", "Restart after game"), "after:lghub", true)); l.RemoveAll(x => x.Key == "lghub"); l.Insert(1, c);
                 c = new Cause { Key = "lolclient", Level = 1, Metric = 2, Title = Tx("롤 클라이언트 가상메모리 증가", "LoL Client commit growing"), Short = Tx("롤 클라이언트 메모리 증가", "LoL Client growing"), Why = Tx("최근 3시간 2.4GB → 3.2GB, 게임을 끄면 줄어듦", "Last 3h: 2.4GB → 3.2GB, drops when the game closes"), ShortWhy = "2.4GB → 3.2GB" }; l.RemoveAll(x => x.Key == "lolclient"); l.Insert(2, c);
             }
+            else if (what == "rig")
+            {
+                var ram = new Rig.Ram { Board = true, Desktop = true }; for (int i = 0; i < 2; i++) ram.Sticks.Add(new Rig.Stick { Form = 9, Type = 0x1A, Mb = 8192, Now = 2133, Plain = true, Part = "F4-3200C16-8GVKB" }); Rig.Judge(ram, false);
+                var hz = new Rig.Screen { Now = new Rig.Mode { W = 1920, H = 1080, Hz = 60 }, Max = 144, Others = 1, Known = true }; Rig.Judge(hz);
+                d.Ram = ram; d.Screen = hz; l.RemoveAll(x => x.Key == "*xmp" || x.Key == "*hz"); d.AddRig(l);
+            }
             d.Causes = l;
         }
     }

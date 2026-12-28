@@ -45,14 +45,21 @@ namespace LagWatch
         public bool FramesOk;
         public CleanResult LastTrim; public DateTime LastTrimAt;
         public Temp.Done LastTemp; public DateTime LastTempAt;
+        /// <summary>램과 주 모니터. 다 만든 것을 통째로 바꿔 끼운다. 아직 못 읽었으면 null</summary>
+        public volatile Rig.Ram Ram; public volatile Rig.Screen Screen;
+        /// <summary>화면 모드가 바뀌었다는 윈도우 알림을 받음(1). 볼 수 있을 때까지 남겨 둔다</summary>
+        public volatile int ScreenMoved;
+        /// <summary>등록 안 된 게임이 전체 화면을 쓰는 중인지</summary>
+        public Func<bool> Full = () => { int st; return Native.SHQueryUserNotificationState(out st) == 0 && st == 3; };
+        volatile bool covered;
 
         /// <summary>코어 화면이 보이는 동안 켠다.</summary>
         public volatile bool WantCores;
         public volatile Kern.Report Live;
         public bool CoresOk = true;
 
-        int gamePid; double fixAt = -10, slowAt = -100, trimAt = -1000, deepAuto = -1000, coreAt;
-        bool trimmedForGame;
+        int gamePid; double fixAt = -10, slowAt = -100, screenAt = -100, trimAt = -1000, deepAuto = -1000, coreAt;
+        bool trimmedForGame, ramAsked;
         readonly float[] buf = new float[181], hour = new float[61]; bool lowPower;
         public Action Changed;
 
@@ -100,6 +107,7 @@ namespace LagWatch
             Cores(now, pid);
             if (now - fixAt >= 3) { fixAt = now; Fix.Tick(); Effects(); }
             if (now - slowAt >= 60) { slowAt = now; Slow(now); Boost.Slow(); }
+            LookRig(now, pid);
             Causes = Find(now);
             Auto(now, pid);
         }
@@ -243,6 +251,31 @@ namespace LagWatch
             if (Changed != null) Changed();
         }
 
+        // ---- 램 속도, 주사율 ----
+
+        public void LookRig(double now, int pid)
+        {
+            if (!ramAsked) { ramAsked = true; ThreadPool.QueueUserWorkItem(o => { try { Ram = Rig.ReadRam(); } catch (Exception) { } }); }
+            // 게임은 화면 모드를 바꾸기도 하고, 모드를 훑으면 끊길 수도 있다. 게임이 끝난 뒤에 본다. 알려 둔 것을 보고 있을 때는 고치면 바로 사라지게 자주
+            if (pid != 0) { screenAt = -100; return; }
+            var was = Screen; bool low = was != null && was.Low, due = ScreenMoved != 0 || now - screenAt >= (M.Visible && low ? 3 : 60);
+            if (!due && (!low || M.Set.HideHz == was.Sig)) return; // 볼 때도 아니고 가릴 알림도 없음
+            covered = Full(); if (covered) screenAt = -100; if (covered || !due) return;
+            bool moved = Interlocked.Exchange(ref ScreenMoved, 0) != 0; screenAt = now; // 읽기 전에 지운다. 읽는 사이에 온 알림은 다음 번에 본다
+            try
+            {
+                var s = Rig.Peek(); if (s == null) Screen = null; else if (moved || !s.Same(was) || was.Max == 0 && s.Now.Hz > 1) Screen = Rig.Scan(s); // 최대를 못 읽었으면 다시
+                else if (was.Gap || was.Dynamic) Screen = Rig.Scan(s, was); // 동적 새로 고침은 해상도와 주사율이 그대로인 채로 켜고 끌 수 있다
+            }
+            catch (Exception) { Screen = null; }
+        }
+        /// <summary>부품보다 낮게 맞춰진 것. 숨긴 값이면 뺀다. 주사율은 게임 전에 본 것이라 게임 중에는 말하지 않는다</summary>
+        public void AddRig(List<Cause> r)
+        {
+            var hz = Screen; if (M.Game == null && !covered && hz != null && hz.Low && M.Set.HideHz != hz.Sig) r.Add(Rig.Tell(hz));
+            var ram = Ram; if (ram != null && ram.Low && M.Set.HideRam != ram.Sig) r.Add(Rig.Tell(ram));
+        }
+
         // ---- 원인 찾기 ----
 
         double stealSince = -1; string stealKey;
@@ -368,7 +401,10 @@ namespace LagWatch
                 if (last != null && (DateTime.Now - last.End).TotalMinutes < 40 && last.Hitch >= 5 && last.Why().Length > 0) { string lb = last.Game == Boost.Er ? Names.ErName : Names.LolName, lt = Tx("{0} 끊김 {1}번", "{0}: {1} {2}", lb, last.Hitch, Pl(last.Hitch, "stutter", "stutters")); var c = new Cause { Key = "*round", Level = 1, Title = lt, Short = lt, Why = last.Why(), ShortWhy = last.Why() }; c.Acts.Add(new Act(Tx("보기", "View"), "page:round", true)); r.Add(c); }
             }
 
-            // 9. 방금 해결한 것
+            // 9. 램 속도, 주사율
+            AddRig(r);
+
+            // 10. 방금 해결한 것
             lock (M.Sync)
                 foreach (var f in Fix.Log)
                 {
@@ -382,7 +418,7 @@ namespace LagWatch
             r.Sort((x, y) => Order(x).CompareTo(Order(y)));
             return r;
         }
-        static int Order(Cause c) { return c.Level == 2 ? 0 : c.Level == -1 ? 1 : c.Level == 1 ? (c.Acts.Count > 0 ? 2 : 3) : 4; }
+        static int Order(Cause c) { return c.Level == 2 ? 0 : c.Level == -1 ? 1 : c.Level == 1 ? (c.Key == "*hz" ? 4 : c.Key == "*xmp" ? 5 : c.Acts.Count > 0 ? 2 : 3) : 6; } // 램 속도와 주사율은 급하지 않아 다른 손볼 것 뒤에
 
         bool Fixed(string key) { lock (M.Sync) foreach (var f in Fix.Log) if (f.Key == key && !f.Fail && (DateTime.Now - f.At).TotalMinutes < 10) return true; return false; }
         public bool Booked(string key) { lock (M.Sync) foreach (var a in Fix.Queue) if (a.Key == key) return true; return false; }
@@ -428,7 +464,7 @@ namespace LagWatch
         {
             failed = false;
             int i = id.IndexOf(':'); string op = i < 0 ? id : id.Substring(0, i), key = i < 0 ? "" : id.Substring(i + 1);
-            Grp g = null; if (key.Length > 0) lock (M.Sync) g = Fix.GroupOf(key);
+            Grp g = null; if (key.Length > 0) lock (M.Sync) g = Fix.GroupOf(key); string say = "";
             switch (op)
             {
                 case "once":
@@ -482,11 +518,14 @@ namespace LagWatch
                 case "boot": { string e = Boost.Set(Boost.Boot, M.Set.Boot); if (e != null) return No(e); return Tx("boot.config 적용함", "boot.config applied"); }
                 case "deep": DeepScan(8); return Tx("검사 중 (8초)", "Scanning (8s)");
                 case "power": try { Sys.Open("powercfg.cpl"); } catch (Exception) { } break;
+                case "display": try { Sys.Open(Rig.Page(Monitor.Build)); } catch (Exception) { try { Sys.Open("ms-settings:display"); } catch (Exception) { return No(Tx("설정을 열지 못함", "Couldn't open Settings")); } } break;
+                case "hide": M.Set.Hide(key); M.Set.Save(); say = Tx("숨김 (설정이 바뀌면 다시 알림)", "Hidden until the setting changes"); break;
+                case "show": M.Set.Hide(key + ":"); M.Set.Save(); break;
                 default: return null;
             }
             Causes = Find(M.Now);
             if (Changed != null) Changed();
-            return "";
+            return say;
         }
 
         /// <summary>램 청소 전후: 사용률과 늘어난 양</summary>

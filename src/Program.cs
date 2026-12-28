@@ -295,6 +295,7 @@ namespace LagWatch
             if (msg == 0x113) { Tick((int)w); return true; }
             if (msg == 0x16 && w != IntPtr.Zero) { Quit(); return true; } // 로그아웃, 종료
             if (msg == taskbar && taskbar != 0 && m != null) { Notify(0); return true; } // 탐색기가 다시 켜짐
+            if (msg == 0x7E && d != null) d.ScreenMoved = 1; // 해상도나 주사율이 바뀜
             return false;
         }
         void FromTray(int e)

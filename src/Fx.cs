@@ -142,7 +142,7 @@ namespace LagWatch
             if (Quiet) return;
             if (!o.Ok) { Mark(fx, (fy + fb) / 2, t, false); return; }
             if (o.Op == "end" || o.Op == "restart") { Whoosh(o, fx, (fy + fb) / 2, t); return; }
-            if (o.Op == "power" || o.Op == "deep" || o.Op == "") return;
+            if (o.Op == "power" || o.Op == "display" || o.Op == "deep" || o.Op == "") return;
             Mark(fx, (fy + fb) / 2, t, true);
         }
 

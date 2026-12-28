@@ -73,7 +73,7 @@ namespace LagWatch
         public readonly Recent Recent = new Recent();
         /// <summary>프로세스마다 디스크만 따로 세어 주는 윈도우(11 24H2부터). 아니면 네트워크까지 섞인 입출력을 쓴다.</summary>
         public static readonly bool DiskOnly = Build >= 26100;
-        static int Build { get { int n; try { object v = Microsoft.Win32.Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion", "CurrentBuildNumber", "0"); return int.TryParse(v as string, out n) ? n : 0; } catch (Exception) { return 0; } } }
+        public static int Build { get { int n; try { object v = Microsoft.Win32.Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion", "CurrentBuildNumber", "0"); return int.TryParse(v as string, out n) ? n : 0; } catch (Exception) { return 0; } } }
         public int ForegroundPid;
         public double Now, StartedAt;
 

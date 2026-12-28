@@ -264,7 +264,7 @@ namespace LagWatch
         void Mark(string key, float x, float y, float s, Col c)
         {
             C.Round(x, y, s, s, s * .2f, c.Fade(.14f));
-            string t = key == "*ram" ? Tx("램", "RAM") : key == "*temp" ? Tx("임시", "TMP") : key == "*vm" ? "VM" : key == "*drv" ? "DR" : key == "*boot" ? "ER" : key == "*round" ? Tx("판", "FPS") : key == "*power" ? Tx("전원", "PWR") : "CPU";
+            string t = key == "*ram" || key == "*xmp" ? Tx("램", "RAM") : key == "*hz" ? "Hz" : key == "*temp" ? Tx("임시", "TMP") : key == "*vm" ? "VM" : key == "*drv" ? "DR" : key == "*boot" ? "ER" : key == "*round" ? Tx("판", "FPS") : key == "*power" ? Tx("전원", "PWR") : "CPU";
             C.Mid(t, F.Sans(s * (t.Length > 2 ? .3f : .36f), 800), x + s / 2, y + s / 2, c, 1);
         }
 

@@ -16,7 +16,7 @@ namespace LagWatch
         {
             if (In(2)) { FrameTest(); KernTest(); RuleText(); SeriesTest(); GroupTest(); TempTest(); TrimTest(); FixReal(); EcoReal(); LimitsBack(); RulesRace(); RecoverTest(); PrioTest(); BgTest(); } // 같은 이름의 시험 프로그램을 쓰는 것끼리
             if (In(3)) { PartsTest(); UiTest(); TableTest(); TimeTest(); UsageTest(); FailTest(); }
-            if (In(4)) { GameTests(); StreamTests(); RecentTest(); HwTest(); DiskTest(); HungTest(); }
+            if (In(4)) { GameTests(); StreamTests(); RecentTest(); HwTest(); DiskTest(); HungTest(); RigTest(); }
             try { Directory.Delete(Tmp, true); } catch (Exception) { }
         }
 
@@ -298,7 +298,7 @@ namespace LagWatch
                 using (var p = new PanelView(d) { Still = true }) { p.Refresh(); for (int t = 0; t < 4; t++) { p.Tab = t; p.Draw(500, 808, 1); Ok(p.Height > 200 && p.Height < 760, "작은 창 높이 " + p.Height); } foreach (var g in p.S.Groups) { p.Open = g.Key; p.Draw(500, 808, 1); } }
                 using (var q = new MiniView(d) { Still = true }) { q.Refresh(); q.Draw(360, 250, 1); Ok(true, "올렸을 때"); }
             }
-            foreach (var what in new[] { "cpu", "leak", "ok", "todo" })
+            foreach (var what in new[] { "cpu", "leak", "ok", "todo", "rig" })
             {
                 d.Fix.Rules.Clear(); d.Fix.Queue.Clear(); Demo.Causes(d, what);
                 using (var v = new MainView(d) { Still = true }) { v.Refresh(); for (int p = 0; p < 5; p++) { v.Go(p); v.Draw(1080, 720, 1); } }

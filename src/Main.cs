@@ -264,11 +264,14 @@ namespace LagWatch
 
         // ---- 요약 ----
 
+        public static string Head(List<Cause> cs)
+        {
+            int todo = 0, now = 0; foreach (var c in cs) { if (c.Level == 2) now++; else if (c.Fail || c.Level == 1 && c.Acts.Count > 0) todo++; }
+            return now > 0 ? Tx("문제 {0}개", "{0} {1}", now, Pl(now, "issue", "issues")) : todo > 0 ? Tx("손볼 것 {0}개", "{0} to check", todo) : Tx("문제 없음", "No issues");
+        }
         void PaintSum(float w, float h, Cause bad)
         {
-            var cs = D.Causes; int todo = 0, now = 0; foreach (var c in cs) { if (c.Level == 2) now++; else if (c.Fail || c.Level == 1 && c.Acts.Count > 0) todo++; }
-            string h1 = now > 0 ? Tx("문제 {0}개", "{0} {1}", now, Pl(now, "issue", "issues")) : todo > 0 ? Tx("손볼 것 {0}개", "{0} to check", todo) : Tx("문제 없음", "No issues");
-            float rs = 0;
+            var cs = D.Causes; string h1 = Head(cs); float rs = 0;
             if (S.Game != null && D.FramesOk && D.Fps > 1)
             {
                 float x = w - Mg; string[] n = { D.Hitch1m + Tx("번", ""), D.MaxMs.ToString("0") + "ms", D.Fps.ToString("0") + "fps" }, l = { Tx("최근 1분 끊김", "Stutters, 1 min"), Tx("최대 멈춤", "Max freeze"), Tx("프레임", "Frame rate") };
@@ -299,7 +302,7 @@ namespace LagWatch
                 C.Text(c.Why, F.Sans(14, 500), tx, cy + 17, T.Fg.Fade(.62f), 0, tw);
                 y += rh; C.Fill(sx, y, r - sx, 1, Sep);
             }
-            if (rules.Count == 0) return;
+            if (rules.Count == 0) { PaintRig(y, h, sx, r); return; }
             y += 30; C.Mid(Tx("해 둔 것", "Changes"), F.Sans(14, 600), sx, y, T.Fg.Fade(.6f)); y += 32;
             for (int i = 0; i < rules.Count && y < h - 16; i++)
             {
@@ -307,6 +310,22 @@ namespace LagWatch
                 Icon(g, key, sx, y - 10, 20, T.Fg); float bx = Btn("rule" + i, Tx("취소", "Remove"), r, y - 15, false, () => Back(op), 30); C.Mid(rules[i].Value, F.Sans(15, 500), sx + 30, y, T.Fg, 0, bx - sx - 44);
                 y += 42;
             }
+            PaintRig(y - 21, h, sx, r);
+        }
+
+        /// <summary>이 PC의 램과 모니터. 자리가 모자라면 통째로 그리지 않는다.</summary>
+        void PaintRig(float y, float h, float sx, float r)
+        {
+            var ram = D.Ram; var hz = D.Screen; string a = Rig.Line(ram), b = Rig.Line(hz); int n = (a != null ? 1 : 0) + (b != null ? 1 : 0); if (n == 0 || y + 60 + n * 30 > h) return;
+            string na = Tx("램", "RAM"), nb = Tx("모니터", "Display"); var st = F.Sans(14.5f, 500); float tx = sx + Math.Max(C.Measure(na, st), C.Measure(nb, st)) + 16;
+            C.Mid(Tx("이 PC", "This PC"), F.Sans(14, 600), sx, y + 30, T.Fg.Fade(.6f)); y += 62;
+            if (a != null) { RigRow("ram", na, a, ram.Low && M.Set.HideRam == ram.Sig, sx, tx, r, y); y += 30; }
+            if (b != null) RigRow("hz", nb, b, hz.Low && M.Set.HideHz == hz.Sig, sx, tx, r, y);
+        }
+        void RigRow(string kind, string name, string text, bool hidden, float sx, float tx, float r, float y)
+        {
+            float bx = hidden ? Btn("rig-" + kind, Tx("다시 알리기", "Show again"), r, y - 13, false, () => Back("show:" + kind), 26) : r;
+            var st = F.Sans(14.5f, 500); C.Mid(name, st, sx, y, T.Fg.Fade(.62f)); C.Mid(text, st, tx, y, T.Fg, 0, bx - tx - 12);
         }
 
         string TodayLine()

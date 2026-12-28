@@ -26,6 +26,7 @@ A lightweight Windows tray app that shows what is using your CPU, RAM and commit
 - Rows stay in place while the mouse is over a table; only the numbers change.
 - Shortcuts: `1`–`7` or `Ctrl+Tab` for tabs, `Ctrl+F` to search, `Esc` to close. In the search box, use `Ctrl+1`–`Ctrl+7`.
 - Apps that stop responding show up in Summary.
+- Summary tells you when RAM runs below its rated speed or the monitor is set below its maximum refresh rate. LagWatch doesn't change either setting, and says nothing when it can't be sure.
 - Stutter causes: low RAM, disk, CPU, driver, the game itself, other. For each stutter LagWatch checks whether the game's two busiest threads were running, waiting for the CPU (and which app had it), or waiting for memory to be read from disk during that frame. Stutters it couldn't measure are guessed and marked `estimated`.
 - Finds apps whose commit keeps growing and can restart them after the game.
 - Hover over the tray icon for a quick look, click it for the compact window.
